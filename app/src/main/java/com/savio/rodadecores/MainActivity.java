@@ -1,5 +1,7 @@
 package com.savio.rodadecores;
 
+import android.app.Activity;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.ViewGroup;
@@ -8,27 +10,16 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class MainActivity extends AppCompatActivity {
 
+    private static final int FILE_CHOOSER_REQUEST_CODE = 51426;
     private ValueCallback<Uri[]> filePathCallback;
-    private ActivityResultLauncher<String> pickImageLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        pickImageLauncher = registerForActivityResult(
-                new ActivityResultContracts.GetContent(),
-                uri -> {
-                    if (filePathCallback != null) {
-                        filePathCallback.onReceiveValue(uri != null ? new Uri[]{uri} : null);
-                        filePathCallback = null;
-                    }
-                });
 
         WebView webView = new WebView(this);
         setContentView(webView, new ViewGroup.LayoutParams(
@@ -44,11 +35,26 @@ public class MainActivity extends AppCompatActivity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                                               FileChooserParams params) {
                 filePathCallback = callback;
-                pickImageLauncher.launch("image/*");
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("image/*");
+                startActivityForResult(intent, FILE_CHOOSER_REQUEST_CODE);
                 return true;
             }
         });
 
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == FILE_CHOOSER_REQUEST_CODE) {
+            if (filePathCallback != null) {
+                Uri result = (resultCode == Activity.RESULT_OK && data != null) ? data.getData() : null;
+                filePathCallback.onReceiveValue(result != null ? new Uri[]{result} : null);
+                filePathCallback = null;
+            }
+        }
     }
 }
