@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Roda de Cores</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: #1b1b1b;
+    color: #f2f2f2;
+    font-family: -apple-system, Roboto, "Segoe UI", sans-serif;
+    width: 100%; height: 100%;
+    overscroll-behavior: none;
+  }
+  #app {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 16px 16px 40px;
+  }
+  h1 {
+    font-size: 18px;
+    font-weight: 600;
+    text-align: center;
+    margin: 4px 0 18px;
+    color: #f2f2f2;
+  }
+  .wheel-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 320px;
+    margin: 0 auto;
+    aspect-ratio: 1 / 1;
+    touch-action: none;
+  }
+  #wheel {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    display: block;
+  }
+  .marker {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.5), 0 1px 4px rgba(0,0,0,0.6);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  .brand-marker {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.5);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    opacity: 0.9;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 20px auto 0;
+    max-width: 320px;
+  }
+  .slider-row label {
+    font-size: 13px;
+    color: #b7b7b7;
+    width: 70px;
+    flex-shrink: 0;
+  }
+  input[type=range] {
+    flex: 1;
+    accent-color: #ffffff;
+  }
+  .photo-row {
+    max-width: 320px;
+    margin: 18px auto 0;
+    display: flex;
+    gap: 10px;
+  }
+  button.pill {
+    flex: 1;
+    background: #2c2c2c;
+    color: #f2f2f2;
+    border: 1px solid #444;
+    border-radius: 20px;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  button.pill:active { background: #3a3a3a; }
+  #photo-wrap {
+    max-width: 320px;
+    margin: 12px auto 0;
+    display: none;
+    position: relative;
+  }
+  #photo-canvas {
+    width: 100%;
+    border-radius: 10px;
+    display: block;
+  }
+  .swatches {
+    margin: 26px auto 0;
+    max-width: 320px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .swatch-card {
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #333;
+    background: #232323;
+  }
+  .swatch-color {
+    height: 54px;
+  }
+  .swatch-info {
+    padding: 7px 10px 9px;
+  }
+  .swatch-label {
+    font-size: 11px;
+    color: #9a9a9a;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .swatch-hex {
+    font-size: 14px;
+    font-weight: 600;
+    margin-top: 2px;
+    font-family: ui-monospace, monospace;
+  }
+  .main-card {
+    grid-column: 1 / -1;
+  }
+  .main-card .swatch-color { height: 70px; }
+  #file-input { display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>Roda de cores</h1>
+
+  <div class="wheel-wrap" id="wheelWrap">
+    <canvas id="wheel" width="320" height="320"></canvas>
+    <div class="marker" id="marker"></div>
+    <div class="brand-marker" id="markerComp" style="background:transparent"></div>
+  </div>
+
+  <div class="slider-row">
+    <label>Claridade</label>
+    <input type="range" id="valSlider" min="10" max="100" value="85">
+  </div>
+
+  <div class="photo-row">
+    <button class="pill" id="btnPhoto">Escolher de uma foto</button>
+    <button class="pill" id="btnClearPhoto" style="display:none">Remover foto</button>
+  </div>
+  <input type="file" id="file-input" accept="image/*">
+
+  <div id="photo-wrap">
+    <canvas id="photo-canvas"></canvas>
+  </div>
+
+  <div class="swatches">
+    <div class="swatch-card main-card">
+      <div class="swatch-color" id="swMain"></div>
+      <div class="swatch-info">
+        <div class="swatch-label">Cor escolhida</div>
+        <div class="swatch-hex" id="hexMain">#000000</div>
+      </div>
+    </div>
+    <div class="swatch-card">
+      <div class="swatch-color" id="swComp"></div>
+      <div class="swatch-info">
+        <div class="swatch-label">Complementar</div>
+        <div class="swatch-hex" id="hexComp">#000000</div>
+      </div>
+    </div>
+    <div class="swatch-card">
+      <div class="swatch-color" id="swAn1"></div>
+      <div class="swatch-info">
+        <div class="swatch-label">Análoga</div>
+        <div class="swatch-hex" id="hexAn1">#000000</div>
+      </div>
+    </div>
+    <div class="swatch-card">
+      <div class="swatch-color" id="swAn2"></div>
+      <div class="swatch-info">
+        <div class="swatch-label">Análoga</div>
+        <div class="swatch-hex" id="hexAn2">#000000</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- RYB artist wheel anchors (12 hues, traditional pigment order) ----------
+const ANCHORS = [
+  {angle:0,   hex:"#ED1C24"}, // Vermelho
+  {angle:30,  hex:"#F26522"}, // Vermelho-laranja
+  {angle:60,  hex:"#F7941D"}, // Laranja
+  {angle:90,  hex:"#FBB03B"}, // Laranja-amarelo
+  {angle:120, hex:"#FFF200"}, // Amarelo
+  {angle:150, hex:"#B5D334"}, // Amarelo-verde
+  {angle:180, hex:"#39B54A"}, // Verde
+  {angle:210, hex:"#00A99D"}, // Verde-azulado
+  {angle:240, hex:"#2E3192"}, // Azul
+  {angle:270, hex:"#662D91"}, // Azul-violeta
+  {angle:300, hex:"#92278F"}, // Violeta
+  {angle:330, hex:"#ED145B"}, // Vermelho-violeta
+];
+
+function hexToRgb(hex){
+  const n = parseInt(hex.replace("#",""),16);
+  return {r:(n>>16)&255, g:(n>>8)&255, b:n&255};
+}
+function rgbToHex(r,g,b){
+  const h = c => Math.max(0,Math.min(255,Math.round(c))).toString(16).padStart(2,"0");
+  return "#"+h(r)+h(g)+h(b);
+}
+function lerp(a,b,t){ return a+(b-a)*t; }
+
+// Returns the pure hue color (0-100% saturation/value) for a given artist angle (0-360), via
+// circular interpolation between the two nearest anchors.
+function angleToPureRgb(angle){
+  angle = ((angle%360)+360)%360;
+  let i=0;
+  while(i<ANCHORS.length && ANCHORS[(i+1)%ANCHORS.length].angle!==0 && ANCHORS[i].angle<=angle && !(ANCHORS[(i+1)%ANCHORS.length].angle>angle) ) i++;
+  // find segment
+  for(let k=0;k<ANCHORS.length;k++){
+    const a1 = ANCHORS[k];
+    const a2 = ANCHORS[(k+1)%ANCHORS.length];
+    const start = a1.angle;
+    const end = a2.angle===0 ? 360 : a2.angle;
+    if(angle>=start && angle<end){
+      const t = (angle-start)/(end-start);
+      const c1 = hexToRgb(a1.hex), c2 = hexToRgb(a2.hex);
+      return { r: lerp(c1.r,c2.r,t), g: lerp(c1.g,c2.g,t), b: lerp(c1.b,c2.b,t) };
+    }
+  }
+  return hexToRgb(ANCHORS[0].hex);
+}
+
+// Apply saturation (0-1, 1 = fully pigmented) and value/brightness (0-1) to a pure hue rgb,
+// blending toward white for low saturation and toward black for low value.
+function applySV(pure, sat, val){
+  let r = lerp(255, pure.r, sat);
+  let g = lerp(255, pure.g, sat);
+  let b = lerp(255, pure.b, sat);
+  r*=val; g*=val; b*=val;
+  return {r,g,b};
+}
+
+function rgbToStdHsv(r,g,b){
+  r/=255; g/=255; b/=255;
+  const max=Math.max(r,g,b), min=Math.min(r,g,b), d=max-min;
+  let h=0;
+  if(d!==0){
+    if(max===r) h=60*(((g-b)/d)%6);
+    else if(max===g) h=60*((b-r)/d+2);
+    else h=60*((r-g)/d+4);
+  }
+  if(h<0) h+=360;
+  const s = max===0?0:d/max;
+  const v = max;
+  return {h,s,v};
+}
+
+// Precompute each anchor's standard (RGB-space) hue, build a sorted mapping std-hue -> artist-angle
+const anchorStdHues = ANCHORS.map(a=>{
+  const c = hexToRgb(a.hex);
+  return { angle:a.angle, stdHue: rgbToStdHsv(c.r,c.g,c.b).h };
+});
+
+// Given an arbitrary RGB color, find its equivalent artist-wheel angle
+function rgbToArtistAngle(r,g,b){
+  const {h} = rgbToStdHsv(r,g,b);
+  // sort by stdHue
+  const sorted = [...anchorStdHues].sort((a,b)=>a.stdHue-b.stdHue);
+  for(let k=0;k<sorted.length;k++){
+    const p1 = sorted[k];
+    const p2 = sorted[(k+1)%sorted.length];
+    const h1 = p1.stdHue;
+    let h2 = p2.stdHue;
+    let a2 = p2.angle;
+    if(h2<=h1){ h2+=360; }
+    let hh = h;
+    if(hh<h1) hh+=360;
+    if(hh>=h1 && hh<=h2){
+      const t = (hh-h1)/(h2-h1 || 1);
+      let a1 = p1.angle;
+      if(a2<a1) a2+=360;
+      return ((a1 + t*(a2-a1))%360+360)%360;
+    }
+  }
+  return 0;
+}
+
+// ---------- Drawing the wheel ----------
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, CX = W/2, CY = W/2, R = W/2;
+
+function drawWheel(value){
+  const img = ctx.createImageData(W,W);
+  for(let y=0;y<W;y++){
+    for(let x=0;x<W;x++){
+      const dx=x-CX, dy=y-CY;
+      const dist=Math.sqrt(dx*dx+dy*dy);
+      const idx=(y*W+x)*4;
+      if(dist>R){ img.data[idx+3]=0; continue; }
+      let ang = Math.atan2(dy,dx)*180/Math.PI + 90; // 0deg = up
+      ang = ((ang%360)+360)%360;
+      const sat = Math.min(1, dist/R);
+      const pure = angleToPureRgb(ang);
+      const rgb = applySV(pure, sat, value);
+      img.data[idx]=rgb.r; img.data[idx+1]=rgb.g; img.data[idx+2]=rgb.b; img.data[idx+3]=255;
+    }
+  }
+  ctx.putImageData(img,0,0);
+}
+
+let currentValue = 0.85;
+drawWheel(currentValue);
+
+// ---------- State & UI update ----------
+const marker = document.getElementById('marker');
+const wheelWrap = document.getElementById('wheelWrap');
+let currentAngle = 60, currentSat = 0.8;
+
+function angleSatToXYFraction(angle, sat){
+  const rad = (angle-90)*Math.PI/180;
+  const dist = sat*0.5; // fraction of wrap width (radius = 50%)
+  return { xp: 50 + Math.cos(rad)*dist*100, yp: 50 + Math.sin(rad)*dist*100 };
+}
+
+function updateFromAngleSat(angle, sat, val){
+  currentAngle = angle; currentSat = sat;
+  const pure = angleToPureRgb(angle);
+  const rgb = applySV(pure, sat, val);
+  const hex = rgbToHex(rgb.r, rgb.g, rgb.b);
+  setSwatches(hex, angle, sat, val);
+  const pos = angleSatToXYFraction(angle, sat);
+  marker.style.left = pos.xp+"%";
+  marker.style.top = pos.yp+"%";
+  marker.style.background = hex;
+}
+
+function setSwatches(hex, angle, sat, val){
+  document.getElementById('swMain').style.background = hex;
+  document.getElementById('hexMain').textContent = hex.toUpperCase();
+
+  const compAngle = (angle+180)%360;
+  const an1Angle = (angle+330)%360; // -30
+  const an2Angle = (angle+30)%360;  // +30
+
+  [ ['swComp','hexComp',compAngle], ['swAn1','hexAn1',an1Angle], ['swAn2','hexAn2',an2Angle] ]
+    .forEach(([swId,hexId,a])=>{
+      const pure = angleToPureRgb(a);
+      const rgb = applySV(pure, sat, val);
+      const h = rgbToHex(rgb.r, rgb.g, rgb.b);
+      document.getElementById(swId).style.background = h;
+      document.getElementById(hexId).textContent = h.toUpperCase();
+    });
+}
+
+function pickFromClientXY(clientX, clientY){
+  const rect = wheelWrap.getBoundingClientRect();
+  const x = clientX-rect.left, y = clientY-rect.top;
+  const cx=rect.width/2, cy=rect.height/2;
+  const dx=x-cx, dy=y-cy;
+  let dist=Math.sqrt(dx*dx+dy*dy);
+  const maxR=rect.width/2;
+  const sat=Math.min(1,dist/maxR);
+  let ang=Math.atan2(dy,dx)*180/Math.PI+90;
+  ang=((ang%360)+360)%360;
+  updateFromAngleSat(ang, sat, currentValue);
+}
+
+let dragging=false;
+wheelWrap.addEventListener('pointerdown', e=>{ dragging=true; pickFromClientXY(e.clientX,e.clientY); wheelWrap.setPointerCapture(e.pointerId); });
+wheelWrap.addEventListener('pointermove', e=>{ if(dragging) pickFromClientXY(e.clientX,e.clientY); });
+wheelWrap.addEventListener('pointerup', ()=>{ dragging=false; });
+wheelWrap.addEventListener('pointercancel', ()=>{ dragging=false; });
+
+document.getElementById('valSlider').addEventListener('input', e=>{
+  currentValue = e.target.value/100;
+  drawWheel(currentValue);
+  updateFromAngleSat(currentAngle, currentSat, currentValue);
+});
+
+// ---------- Photo sampling ----------
+const fileInput = document.getElementById('file-input');
+const btnPhoto = document.getElementById('btnPhoto');
+const btnClearPhoto = document.getElementById('btnClearPhoto');
+const photoWrap = document.getElementById('photo-wrap');
+const photoCanvas = document.getElementById('photo-canvas');
+const pctx = photoCanvas.getContext('2d');
+
+btnPhoto.addEventListener('click', ()=> fileInput.click());
+btnClearPhoto.addEventListener('click', ()=>{
+  photoWrap.style.display='none';
+  btnClearPhoto.style.display='none';
+});
+
+fileInput.addEventListener('change', e=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  img.onload = ()=>{
+    const maxW = 320;
+    const scale = Math.min(1, maxW/img.width);
+    photoCanvas.width = img.width*scale;
+    photoCanvas.height = img.height*scale;
+    pctx.drawImage(img,0,0,photoCanvas.width,photoCanvas.height);
+    photoWrap.style.display='block';
+    btnClearPhoto.style.display='block';
+    URL.revokeObjectURL(url);
+  };
+  img.src = url;
+});
+
+photoCanvas.addEventListener('pointerdown', e=>{
+  const rect = photoCanvas.getBoundingClientRect();
+  const scaleX = photoCanvas.width/rect.width;
+  const scaleY = photoCanvas.height/rect.height;
+  const x = Math.floor((e.clientX-rect.left)*scaleX);
+  const y = Math.floor((e.clientY-rect.top)*scaleY);
+  const data = pctx.getImageData(x,y,1,1).data;
+  const r=data[0], g=data[1], b=data[2];
+  const {s,v} = rgbToStdHsv(r,g,b);
+  const angle = rgbToArtistAngle(r,g,b);
+  currentValue = Math.max(0.1, v);
+  document.getElementById('valSlider').value = Math.round(currentValue*100);
+  drawWheel(currentValue);
+  updateFromAngleSat(angle, s, currentValue);
+});
+
+// init
+updateFromAngleSat(currentAngle, currentSat, currentValue);
+</script>
+</body>
+</html>
